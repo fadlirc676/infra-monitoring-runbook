@@ -1,0 +1,27 @@
+route:
+  receiver: it-team
+  group_by: [alertname, instance]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: [severity="critical"]
+      receiver: it-oncall
+      repeat_interval: 30m
+
+receivers:
+  - name: it-team
+    telegram_configs:
+      - bot_token_file: /etc/alertmanager/telegram_token   # jangan commit token
+        chat_id: -1000000000000                             # ganti dengan chat id grup TI
+        parse_mode: HTML
+  - name: it-oncall
+    telegram_configs:
+      - bot_token_file: /etc/alertmanager/telegram_token
+        chat_id: -1000000000000
+        parse_mode: HTML
+
+inhibit_rules:
+  - source_matchers: [alertname="HostDown"]
+    target_matchers: [severity="warning"]
+    equal: [instance]
