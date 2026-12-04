@@ -1,0 +1,68 @@
+groups:
+  - name: infrastructure
+    rules:
+      - alert: HostDown
+        expr: up{job="node"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "Server {{ $labels.instance }} tidak merespon"
+          runbook: "runbooks/RB-01-host-down.md"
+
+      - alert: HighCpu
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "CPU {{ $labels.instance }} > 85% selama 10 menit ({{ $value | printf \"%.0f\" }}%)"
+          runbook: "runbooks/RB-02-high-resource.md"
+
+      - alert: HighMemory
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 > 90
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "RAM {{ $labels.instance }} > 90%"
+          runbook: "runbooks/RB-02-high-resource.md"
+
+      - alert: DiskWillFillIn24h
+        expr: predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"}[6h], 24*3600) < 0
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: "Disk {{ $labels.mountpoint }} di {{ $labels.instance }} diprediksi penuh < 24 jam"
+          runbook: "runbooks/RB-03-disk-full.md"
+
+      - alert: DiskAlmostFull
+        expr: (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes) * 100 > 90
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "Disk {{ $labels.mountpoint }} di {{ $labels.instance }} > 90%"
+          runbook: "runbooks/RB-03-disk-full.md"
+
+  - name: services
+    rules:
+      - alert: WebsiteDown
+        expr: probe_success{job="website-uptime"} == 0
+        for: 3m
+        labels: { severity: critical }
+        annotations:
+          summary: "Website {{ $labels.instance }} tidak bisa diakses"
+          runbook: "runbooks/RB-04-website-down.md"
+
+      - alert: TlsCertExpiringSoon
+        expr: (probe_ssl_earliest_cert_expiry - time()) / 86400 < 14
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: "Sertifikat TLS {{ $labels.instance }} habis dalam {{ $value | printf \"%.0f\" }} hari"
+          runbook: "runbooks/RB-05-tls-expiry.md"
+
+      - alert: SlowWebsite
+        expr: probe_duration_seconds{job="website-uptime"} > 3
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Respon {{ $labels.instance }} > 3 detik"
+          runbook: "runbooks/RB-04-website-down.md"
